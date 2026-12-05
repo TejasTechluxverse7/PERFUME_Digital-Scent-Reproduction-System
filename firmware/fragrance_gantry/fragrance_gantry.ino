@@ -34,6 +34,9 @@ static const uint8_t SYRINGE_Z_DIR_PIN = 6;
 static const uint8_t PLUNGER_STEP_PIN = 4;
 static const uint8_t PLUNGER_DIR_PIN = 7;
 
+// Set to true once normally-open home limit switches (wired to GND) are mounted.
+#define USE_LIMIT_SWITCHES false
+
 static const uint8_t LIMIT_X_HOME_PIN = 9;
 static const uint8_t LIMIT_Z_HOME_PIN = 10;
 static const uint8_t WASH_STATION_PUMP_PIN = 11;
@@ -48,6 +51,7 @@ static const long WASH_STATION_X_STEPS = 100;
 static const long Z_TRAVEL_UP_STEPS = 0;
 static const long Z_DIP_BOTTLE_STEPS = 800;
 static const long Z_DIP_BEAKER_STEPS = 600;
+static const long MAX_HOME_SEEK_STEPS = 5000;
 
 // 25 bottle X-coordinates matching HardwareConfig (offset=200, pitch=160 steps)
 static const long BOTTLE_POSITIONS[NUM_CARTRIDGES] = {
@@ -93,12 +97,33 @@ void ascendNozzle() {
     syringeZMotor.runToPosition();
 }
 
+bool seekHomeLimit(AccelStepper& motor, uint8_t limitPin, long maxSteps) {
+    motor.setSpeed(-300.0f);
+    long stepsMoved = 0;
+    while (digitalRead(limitPin) == HIGH && stepsMoved < maxSteps) {
+        if (motor.runSpeed()) {
+            ++stepsMoved;
+        }
+    }
+    motor.stop();
+    if (digitalRead(limitPin) == LOW) {
+        motor.setCurrentPosition(0);
+        return true;
+    }
+    return false;
+}
+
 void homeAxes() {
-    ascendNozzle();
+    if (USE_LIMIT_SWITCHES) {
+        seekHomeLimit(syringeZMotor, LIMIT_Z_HOME_PIN, MAX_HOME_SEEK_STEPS);
+        seekHomeLimit(gantryMotor, LIMIT_X_HOME_PIN, MAX_HOME_SEEK_STEPS);
+    } else {
+        ascendNozzle();
+        gantryMotor.moveTo(BEAKER_POSITION_STEPS);
+        gantryMotor.runToPosition();
+    }
     plungerMotor.moveTo(0);
     plungerMotor.runToPosition();
-    gantryMotor.moveTo(BEAKER_POSITION_STEPS);
-    gantryMotor.runToPosition();
 }
 
 void performClean() {
@@ -189,6 +214,7 @@ void handleAsciiCommand(char firstChar) {
 
 void setup() {
     Serial.begin(115200);
+    Serial.setTimeout(500);
 
     pinMode(LIMIT_X_HOME_PIN, INPUT_PULLUP);
     pinMode(LIMIT_Z_HOME_PIN, INPUT_PULLUP);
