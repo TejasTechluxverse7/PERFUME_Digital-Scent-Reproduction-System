@@ -33,6 +33,7 @@ class RegressionMetrics:
     rmse: float
     mae: float
     r2_overall: float
+    r2_weighted: float
 
 
 @dataclass(frozen=True)
@@ -45,12 +46,19 @@ class TrainingResult:
 
 
 def compute_regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> RegressionMetrics:
-    """Compute MSE, RMSE, MAE, and variance-weighted overall R^2."""
+    """Compute MSE, RMSE, MAE, pooled R^2, and variance-weighted multi-output R^2."""
     mse = float(mean_squared_error(y_true, y_pred))
     rmse = float(np.sqrt(mse))
     mae = float(mean_absolute_error(y_true, y_pred))
-    r2 = float(r2_score(y_true.reshape(-1), y_pred.reshape(-1)))
-    return RegressionMetrics(mse=mse, rmse=rmse, mae=mae, r2_overall=r2)
+    r2_pooled = float(r2_score(y_true.reshape(-1), y_pred.reshape(-1)))
+    r2_weighted = float(r2_score(y_true, y_pred, multioutput="variance_weighted"))
+    return RegressionMetrics(
+        mse=mse,
+        rmse=rmse,
+        mae=mae,
+        r2_overall=r2_pooled,
+        r2_weighted=r2_weighted,
+    )
 
 
 class PerfumeReproducerNet(nn.Module):

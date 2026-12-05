@@ -7,10 +7,16 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+import pandas as pd
+
 from digital_scent.config import ARTIFACTS_DIR, DOCS_IMAGES_DIR, RAW_DATA_DIR, SYNTHESIS_DATA_DIR
 from digital_scent.data import PerfumeSynthesisGenerator, load_uci_dataset
 from digital_scent.data.uci_loader import normalize_perfume_name
-from digital_scent.evaluation import generate_all_uci_plots
+from digital_scent.evaluation import (
+    generate_all_uci_plots,
+    plot_sensor_array_evaluation,
+    plot_synthesis_dynamics,
+)
 from digital_scent.hardware import ScentDispenserController
 from digital_scent.models import PCAMLPReproducer, SensorArrayFormulationPredictor
 
@@ -51,6 +57,7 @@ def _cmd_train_uci(args: argparse.Namespace) -> int:
             "rmse": round(result.metrics.rmse, 6),
             "mae": round(result.metrics.mae, 6),
             "r2_overall": round(result.metrics.r2_overall, 6),
+            "r2_weighted": round(result.metrics.r2_weighted, 6),
         },
         "artifact_dir": str(out_dir),
     }
@@ -68,6 +75,7 @@ def _cmd_train_uci(args: argparse.Namespace) -> int:
             "rmse": round(loocv_metrics.rmse, 6),
             "mae": round(loocv_metrics.mae, 6),
             "r2_overall": round(loocv_metrics.r2_overall, 6),
+            "r2_weighted": round(loocv_metrics.r2_weighted, 6),
         }
 
     print(json.dumps(summary, indent=2))
@@ -142,6 +150,7 @@ def _cmd_train_sensor(args: argparse.Namespace) -> int:
                 "train_mae": round(result.train_mae, 4),
                 "test_mae": round(result.test_mae, 4),
                 "test_r2": round(result.test_r2, 4),
+                "test_r2_weighted": round(result.test_r2_weighted, 4),
                 "artifact_dir": str(out_dir),
             },
             indent=2,
@@ -151,32 +160,90 @@ def _cmd_train_sensor(args: argparse.Namespace) -> int:
 
 
 def _cmd_evaluate(args: argparse.Namespace) -> int:
+    plots_dir = Path(args.plots_dir)
     dataset = load_uci_dataset(download_if_missing=args.download)
     reproducer = PCAMLPReproducer(seed=args.seed)
     result = reproducer.fit(dataset.X_raw, dataset.y_recipes, epochs=args.epochs, batch_size=8)
     reproducer.save(Path(args.artifact_dir))
+
+    loocv_metrics = None
+    if args.loocv:
+        loocv_metrics, _ = PCAMLPReproducer.cross_validate_loocv(
+            dataset.X_raw,
+            dataset.y_recipes,
+            epochs=min(args.epochs, 300),
+            batch_size=8,
+            seed=args.seed,
+        )
+
     plots = generate_all_uci_plots(
         reproducer=reproducer,
         names=dataset.names,
         X_raw=dataset.X_raw,
         y_true=dataset.y_recipes,
         metrics=result.metrics,
-        output_dir=Path(args.plots_dir),
+        loocv_metrics=loocv_metrics,
+        output_dir=plots_dir,
     )
-    print(
-        json.dumps(
-            {
-                "metrics": {
-                    "mse": round(result.metrics.mse, 6),
-                    "rmse": round(result.metrics.rmse, 6),
-                    "mae": round(result.metrics.mae, 6),
-                    "r2_overall": round(result.metrics.r2_overall, 6),
-                },
-                "generated_plots": [str(p) for p in plots],
-            },
-            indent=2,
+
+    sensor_summary = None
+    if args.all_tracks:
+        sensor_pred = SensorArrayFormulationPredictor(backend="pytorch", random_state=args.seed)
+        s_res, (_, y_test, y_pred) = sensor_pred.train(epochs=120, batch_size=32)
+        plots.append(
+            plot_sensor_array_evaluation(
+                history=sensor_pred.history or {},
+                y_test=y_test,
+                y_pred=y_pred,
+                target_names=sensor_pred.target_columns,
+                result=s_res,
+                output_path=plots_dir / "sensor_array_evaluation.png",
+            )
         )
-    )
+        sensor_summary = {
+            "backend": s_res.backend,
+            "epochs_ran": s_res.epochs_ran,
+            "train_rmse": round(s_res.train_rmse, 4),
+            "test_rmse": round(s_res.test_rmse, 4),
+            "train_mae": round(s_res.train_mae, 4),
+            "test_mae": round(s_res.test_mae, 4),
+            "test_r2": round(s_res.test_r2, 4),
+            "test_r2_weighted": round(s_res.test_r2_weighted, 4),
+        }
+
+        ts_path = SYNTHESIS_DATA_DIR / "perfume_synthesis_sensor_time_series.csv"
+        env_path = SYNTHESIS_DATA_DIR / "perfume_synthesis_environmental_data.csv"
+        if ts_path.exists() and env_path.exists():
+            plots.append(
+                plot_synthesis_dynamics(
+                    pd.read_csv(ts_path),
+                    pd.read_csv(env_path),
+                    output_path=plots_dir / "synthesis_time_series.png",
+                )
+            )
+
+    out: dict[str, object] = {
+        "uci_train_fit": {
+            "mse": round(result.metrics.mse, 6),
+            "rmse": round(result.metrics.rmse, 6),
+            "mae": round(result.metrics.mae, 6),
+            "r2_overall": round(result.metrics.r2_overall, 6),
+            "r2_weighted": round(result.metrics.r2_weighted, 6),
+        },
+        "generated_plots": [str(p) for p in plots],
+    }
+    if loocv_metrics is not None:
+        out["uci_loocv"] = {
+            "mse": round(loocv_metrics.mse, 6),
+            "rmse": round(loocv_metrics.rmse, 6),
+            "mae": round(loocv_metrics.mae, 6),
+            "r2_overall": round(loocv_metrics.r2_overall, 6),
+            "r2_weighted": round(loocv_metrics.r2_weighted, 6),
+        }
+    if sensor_summary is not None:
+        out["sensor_array_metrics"] = sensor_summary
+
+    print(json.dumps(out, indent=2))
     return 0
 
 
@@ -227,11 +294,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_tsens.add_argument("--seed", type=int, default=42)
     p_tsens.set_defaults(func=_cmd_train_sensor)
 
-    p_eval = sub.add_parser("evaluate", help="Train UCI model and generate diagnostic plots")
+    p_eval = sub.add_parser("evaluate", help="Train models and generate diagnostic plots")
     p_eval.add_argument("--artifact-dir", default=str(ARTIFACTS_DIR / "uci_pca_mlp"))
     p_eval.add_argument("--plots-dir", default=str(DOCS_IMAGES_DIR))
     p_eval.add_argument("--epochs", type=int, default=500)
     p_eval.add_argument("--seed", type=int, default=42)
+    p_eval.add_argument("--loocv", action="store_true")
+    p_eval.add_argument("--all-tracks", action="store_true")
     p_eval.add_argument("--download", action="store_true")
     p_eval.set_defaults(func=_cmd_evaluate)
 

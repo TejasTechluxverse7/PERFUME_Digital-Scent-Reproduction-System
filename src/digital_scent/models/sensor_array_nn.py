@@ -37,6 +37,7 @@ class SensorArrayTrainingResult:
     train_mae: float
     test_mae: float
     test_r2: float
+    test_r2_weighted: float
     epochs_ran: int
 
 
@@ -300,6 +301,7 @@ class SensorArrayFormulationPredictor:
             train_mae=float(mean_absolute_error(y_train, train_preds)),
             test_mae=float(mean_absolute_error(y_test, test_preds)),
             test_r2=float(r2_score(y_test.reshape(-1), test_preds.reshape(-1))),
+            test_r2_weighted=float(r2_score(y_test, test_preds, multioutput="variance_weighted")),
             epochs_ran=epochs_ran,
         )
         return result, (X_test, y_test, test_preds)

@@ -56,31 +56,33 @@ def _sparse_recipe(**indices_to_values: float) -> tuple[float, ...]:
     return tuple(vec)
 
 
-# Domain-assigned 25-cartridge formulation targets aligned with the 20 UCI Perfume entries.
-# Note: The upstream UCI Perfume Dataset (Karlik & Al-Bastaki, 2004) provides odor-meter
-# time-series signatures and perfume names without chemical formulas; these normalized [0, 1]
-# vectors serve as the supervised target recipes for the 25-cartridge dispenser.
+# Domain-assigned 25-cartridge formulation targets aligned directly to FRAGRANCE_NOTES_25
+# indices (0=Citrus ... 6=Rose ... 8=Fruity Esters ... 13=Sandalwood ... 15=Musk ...
+# 19=Pine/Eucalyptus ... 22=Musk Fixative, 23=Ethanol, 24=DPG).
+# Note: The upstream UCI Perfume Dataset (Karlik & Al-Bastaki, 2004) provides OMX-GR
+# time-series odor readings and perfume labels without chemical formulas; these normalized
+# [0, 1] vectors serve as domain-mapped supervised targets for the 25-cartridge dispenser.
 CANONICAL_UCI_RECIPES: dict[str, tuple[float, ...]] = {
-    "ajayeb": _sparse_recipe(c0=1.0, c1=0.8, c2=0.6, c3=0.5, c4=0.4, c13=0.7, c14=0.3),
-    "ajmal": _sparse_recipe(c5=1.0, c6=0.9, c7=0.7, c15=0.5),
-    "amreaj": _sparse_recipe(c8=1.0, c9=0.8, c10=0.6),
-    "aood": _sparse_recipe(c0=1.0, c11=1.0, c12=0.8),
-    "asgarali": _sparse_recipe(c13=1.0, c14=0.9, c15=0.7),
-    "bukhoor": _sparse_recipe(c15=1.0, c16=0.8, c17=0.6),
-    "burberrry": _sparse_recipe(c18=1.0, c19=0.8),
-    "dehenalaod": _sparse_recipe(c20=1.0, c21=0.9, c22=0.7),
-    "junaid": _sparse_recipe(c23=1.0, c24=0.8),
-    "kausar": _sparse_recipe(c24=1.0),
-    "rose": _sparse_recipe(c22=1.0),
-    "solidmusk": _sparse_recipe(c20=0.8),
-    "teatreeoil": _sparse_recipe(c16=1.0),
-    "raspberry": _sparse_recipe(c17=1.0),
-    "rosemusk": _sparse_recipe(c0=0.6, c20=0.8, c22=1.0),
-    "strawberry": _sparse_recipe(c19=1.0),
-    "constrected2": _sparse_recipe(c0=0.5, c1=0.5, c2=0.4, c3=0.3, c4=0.2),
-    "carolinaherrera": _sparse_recipe(c0=0.4, c5=0.5, c6=0.4, c14=0.4),
-    "oudhmaalattar": _sparse_recipe(c0=1.0),
-    "constrected": _sparse_recipe(c0=0.3, c5=0.4),
+    "ajayeb": _sparse_recipe(c9=0.8, c10=0.7, c13=0.9, c14=0.8, c15=0.5, c23=0.4),
+    "ajmal": _sparse_recipe(c5=0.8, c6=0.9, c13=0.7, c14=0.6, c15=0.7),
+    "amreaj": _sparse_recipe(c6=0.8, c9=0.7, c14=0.9, c15=0.6, c18=0.5),
+    "aood": _sparse_recipe(c12=1.0, c13=0.8, c18=0.7, c21=0.6),
+    "asgarali": _sparse_recipe(c5=0.7, c6=0.9, c13=0.8, c15=0.8),
+    "bukhoor": _sparse_recipe(c9=0.7, c12=0.7, c13=0.8, c14=0.7, c18=1.0),
+    "burberrry": _sparse_recipe(c0=0.6, c5=0.7, c8=0.8, c10=0.5, c12=0.5, c15=0.6, c17=0.3),
+    "dehenalaod": _sparse_recipe(c12=0.9, c13=0.7, c18=0.8, c21=0.9, c22=0.5),
+    "junaid": _sparse_recipe(c4=0.5, c6=0.8, c14=0.7, c15=0.9, c24=0.5),
+    "kausar": _sparse_recipe(c6=0.8, c7=0.7, c14=0.6, c15=0.8, c24=0.5),
+    "rose": _sparse_recipe(c6=1.0, c23=0.4),
+    "solidmusk": _sparse_recipe(c15=0.9, c22=0.8),
+    "teatreeoil": _sparse_recipe(c2=0.4, c19=1.0),
+    "raspberry": _sparse_recipe(c8=1.0, c10=0.3, c23=0.3),
+    "rosemusk": _sparse_recipe(c6=0.9, c15=0.9, c18=0.4, c22=0.7),
+    "strawberry": _sparse_recipe(c8=0.9, c10=0.5, c23=0.3),
+    "constrected2": _sparse_recipe(c0=0.6, c1=0.5, c3=0.4, c5=0.5, c16=0.4, c23=0.5),
+    "carolinaherrera": _sparse_recipe(c0=0.4, c4=0.6, c5=0.8, c10=0.6, c11=0.7, c14=0.5),
+    "oudhmaalattar": _sparse_recipe(c6=0.6, c12=0.9, c13=0.8, c18=0.8, c21=0.5),
+    "constrected": _sparse_recipe(c1=0.5, c7=0.6, c12=0.6, c16=0.5, c20=0.4, c23=0.5),
 }
 
 
@@ -88,7 +90,7 @@ def resolve_recipe(
     name: str,
     custom_recipes: Mapping[str, Sequence[float]] | None = None,
 ) -> np.ndarray:
-    """Resolve a 25-cartridge recipe vector for a perfume name."""
+    """Resolve a 25-cartridge recipe vector aligned to FRAGRANCE_NOTES_25."""
     normalized = normalize_perfume_name(name)
     if custom_recipes:
         normalized_custom = {
@@ -108,11 +110,20 @@ def resolve_recipe(
     # Heuristic fallback only for previously unseen custom fragrance labels
     fallback = np.zeros(NUM_CARTRIDGES, dtype=np.float32)
     if "rose" in normalized:
-        fallback[22] = 1.0
+        fallback[6] = 1.0
     if "musk" in normalized:
-        fallback[20] = 0.8
+        fallback[15] = 0.9
+        fallback[22] = 0.6
     if "oud" in normalized or "aood" in normalized:
-        fallback[0] = 1.0
+        fallback[12] = 0.9
+        fallback[18] = 0.7
+    if "citrus" in normalized or "lemon" in normalized:
+        fallback[0] = 0.7
+        fallback[1] = 0.6
+    if "pine" in normalized or "teatree" in normalized:
+        fallback[19] = 1.0
+    if "berry" in normalized or "fruit" in normalized:
+        fallback[8] = 1.0
     return fallback
 
 
