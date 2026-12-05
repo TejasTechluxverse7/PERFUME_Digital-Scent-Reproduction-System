@@ -24,6 +24,7 @@ def test_cli_end_to_end_pipeline(tmp_path: Path, capsys) -> None:
         ]
     ) == 0
     assert (synth_dir / "perfume_synthesis_training_data.csv").exists()
+    assert "Saved" in capsys.readouterr().out
 
     art_uci = tmp_path / "art_uci"
     assert main(
@@ -32,11 +33,12 @@ def test_cli_end_to_end_pipeline(tmp_path: Path, capsys) -> None:
             "--artifact-dir",
             str(art_uci),
             "--epochs",
-            "250",
+            "30",
         ]
     ) == 0
-    captured = capsys.readouterr().out
+    captured = json.loads(capsys.readouterr().out)
     assert "train_fit_metrics" in captured
+    assert "r2_weighted" in captured["train_fit_metrics"]
 
     assert main(
         [
@@ -44,11 +46,12 @@ def test_cli_end_to_end_pipeline(tmp_path: Path, capsys) -> None:
             "--artifact-dir",
             str(art_uci),
             "--perfume",
-            "ajayeb",
+            "rose",
             "--dispense",
         ]
     ) == 0
     pred_out = capsys.readouterr().out
+    assert "Rose" in pred_out
     assert "SIMULATED_OK" in pred_out
 
     art_sensor = tmp_path / "art_sensor"
@@ -75,8 +78,12 @@ def test_cli_end_to_end_pipeline(tmp_path: Path, capsys) -> None:
             "--plots-dir",
             str(plots_dir),
             "--epochs",
-            "250",
+            "30",
+            "--all-tracks",
         ]
     ) == 0
     assert (plots_dir / "pca_explained_variance.png").exists()
+    assert (plots_dir / "overall_metrics.png").exists()
     assert (plots_dir / "absolute_error_heatmap.png").exists()
+    assert (plots_dir / "sensor_array_evaluation.png").exists()
+    assert (plots_dir / "synthesis_time_series.png").exists()

@@ -45,9 +45,11 @@ def test_uci_dataset_loads_all_20_perfumes() -> None:
     assert np.isfinite(dataset.X_raw).all()
     assert np.all((dataset.y_recipes >= 0.0) & (dataset.y_recipes <= 1.0))
 
-    # Every canonical perfume must have at least one active cartridge
+    # Every canonical perfume and every cartridge must have active representation
     row_sums = dataset.y_recipes.sum(axis=1)
+    col_sums = dataset.y_recipes.sum(axis=0)
     assert np.all(row_sums > 0.0)
+    assert np.all(col_sums > 0.0)
 
 
 def test_xlsx_stdlib_fallback_matches_expected_shape() -> None:
@@ -63,5 +65,6 @@ def test_name_normalization_and_recipe_resolution() -> None:
 
     unseen = resolve_recipe("Wild Rose Musk")
     assert unseen.shape == (25,)
-    assert unseen[22] == pytest.approx(1.0)
-    assert unseen[20] == pytest.approx(0.8)
+    assert unseen[6] == pytest.approx(1.0)
+    assert unseen[15] == pytest.approx(0.9)
+    assert unseen[22] == pytest.approx(0.6)
