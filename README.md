@@ -238,9 +238,6 @@ All metrics below were directly observed from running the current codebase (`see
 
 Developed at the **Department of Electronics and Communication Engineering, Faculty of Technology, University of Delhi**:
 - **Tejas Vilas Kondhalkar**
-- **Lokesh**
-- **Alok Singh Yadav**
-- **Amit Yadav**
 
 Supervised by **Dr. Vanita Jain** and co-supervised by **Dr. Sangeeta Yadav**.
 
