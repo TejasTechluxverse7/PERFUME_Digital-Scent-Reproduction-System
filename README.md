@@ -78,7 +78,11 @@ For full architectural details, data schemas, and modeling trade-offs, see [`doc
 │   ├── 02_sensor_array_predictor.ipynb   # 9-sensor array regression notebook
 │   └── 03_uci_pca_mlp_reproducer.ipynb   # UCI PCA+MLP training & dry-run notebook
 ├── scripts/
+│   ├── activate_local_env.ps1            # PowerShell local cache/temp/pip isolation helper
+│   ├── activate_local_env.sh             # Bash local cache/temp/pip isolation helper
 │   └── fetch_uci_dataset.py              # UCI dataset downloader with SHA-256 verification
+├── .pip/
+│   └── pip.ini                           # Project-local pip cache & build directory config
 ├── src/digital_scent/
 │   ├── config.py                         # Paths, 25-note taxonomy, HardwareConfig
 │   ├── cli.py                            # CLI entrypoint (`digital-scent`)
@@ -100,19 +104,25 @@ For full architectural details, data schemas, and modeling trade-offs, see [`doc
 - Python **3.10+** (tested on Python 3.12 / 3.13)
 - `pip` (and optionally a virtual environment)
 
-### Setup
+### Setup (Project-Local Storage & Caches)
+
+All caches, temporary files, virtual environments, and pip downloads are configured to stay strictly inside the project directory (`.venv/`, `.cache/`, `.tmp/`):
+
+```powershell
+# Windows PowerShell: configure local TMP, PIP_CACHE_DIR, MPLCONFIGDIR, TORCH_HOME, etc.
+. .\scripts\activate_local_env.ps1
+
+# Optional: create a project-local venv reusing existing Python packages or installing locally
+python -m venv .venv --system-site-packages
+. .\scripts\activate_local_env.ps1
+pip install --no-deps --no-build-isolation -e .
+```
 
 ```bash
-git clone https://github.com/TejasTechluxverse7/PERFUME_Digital-Scent-Reproduction-System.git
-cd PERFUME_Digital-Scent-Reproduction-System
-
+# Linux / macOS
+source scripts/activate_local_env.sh
 python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
-
-pip install --upgrade pip
+source scripts/activate_local_env.sh
 pip install -e ".[dev]"
 ```
 

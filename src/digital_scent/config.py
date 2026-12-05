@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -11,6 +12,33 @@ RAW_DATA_DIR: Path = DATA_DIR / "raw"
 SYNTHESIS_DATA_DIR: Path = DATA_DIR / "synthesis"
 ARTIFACTS_DIR: Path = PROJECT_ROOT / "artifacts"
 DOCS_IMAGES_DIR: Path = PROJECT_ROOT / "docs" / "images"
+LOCAL_CACHE_DIR: Path = PROJECT_ROOT / ".cache"
+LOCAL_TEMP_DIR: Path = PROJECT_ROOT / ".tmp"
+
+
+def configure_local_runtime_dirs() -> None:
+    """Keep all tool caches and temporary files inside the project folder."""
+    LOCAL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    LOCAL_TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    mpl_dir = LOCAL_CACHE_DIR / "matplotlib"
+    torch_dir = LOCAL_CACHE_DIR / "torch"
+    inductor_dir = LOCAL_CACHE_DIR / "torchinductor"
+    joblib_dir = LOCAL_TEMP_DIR / "joblib"
+    for d in (mpl_dir, torch_dir, inductor_dir, joblib_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    defaults = {
+        "TMP": str(LOCAL_TEMP_DIR),
+        "TEMP": str(LOCAL_TEMP_DIR),
+        "TMPDIR": str(LOCAL_TEMP_DIR),
+        "XDG_CACHE_HOME": str(LOCAL_CACHE_DIR),
+        "MPLCONFIGDIR": str(mpl_dir),
+        "TORCH_HOME": str(torch_dir),
+        "TORCHINDUCTOR_CACHE_DIR": str(inductor_dir),
+        "JOBLIB_TEMP_FOLDER": str(joblib_dir),
+    }
+    for key, value in defaults.items():
+        os.environ.setdefault(key, value)
 
 UCI_PERFUME_URL: str = (
     "https://archive.ics.uci.edu/ml/machine-learning-databases/00303/perfume_data.xlsx"

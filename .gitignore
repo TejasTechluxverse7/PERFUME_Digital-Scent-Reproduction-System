@@ -26,7 +26,9 @@ venv/
 ENV/
 env/
 
-# Testing & linting caches
+# Project-local caches, temporary directories, and testing artifacts
+.cache/
+.tmp/
 .pytest_cache/
 .coverage
 htmlcov/

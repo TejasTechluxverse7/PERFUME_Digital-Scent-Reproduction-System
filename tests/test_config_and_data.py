@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -9,10 +12,12 @@ from digital_scent.config import (
     CARTRIDGE_TARGET_COLUMNS,
     FRAGRANCE_NOTES_25,
     NUM_CARTRIDGES,
+    PROJECT_ROOT,
     RAW_DATA_DIR,
     SENSOR_ARRAY_COLUMNS,
     UCI_NUM_READINGS,
     HardwareConfig,
+    configure_local_runtime_dirs,
 )
 from digital_scent.data.uci_loader import (
     CANONICAL_UCI_RECIPES,
@@ -68,3 +73,10 @@ def test_name_normalization_and_recipe_resolution() -> None:
     assert unseen[6] == pytest.approx(1.0)
     assert unseen[15] == pytest.approx(0.9)
     assert unseen[22] == pytest.approx(0.6)
+
+
+def test_local_runtime_dirs_stay_inside_project() -> None:
+    configure_local_runtime_dirs()
+    for var in ("TMP", "TEMP", "TMPDIR", "MPLCONFIGDIR", "TORCH_HOME", "JOBLIB_TEMP_FOLDER"):
+        resolved = Path(os.environ[var]).resolve()
+        assert PROJECT_ROOT in resolved.parents or resolved == PROJECT_ROOT
