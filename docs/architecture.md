@@ -28,7 +28,7 @@ flowchart LR
 ### Track A — UCI Perfume Dataset (`data/raw/perfume_data.xlsx`)
 - **Source:** UCI Machine Learning Repository (ID 303, Karlik & Al-Bastaki, 2004, CC BY 4.0).
 - **Shape:** 20 commercial and artisanal fragrances × 28 consecutive 1 Hz OMX-GR handheld odor-meter intensity readings.
-- **Target Representation:** `digital_scent.data.uci_loader` maps each of the 20 normalized perfume keys (including upstream spelling variants such as `burberrry`) to a 25-element normalized `[0.0, 1.0]` cartridge recipe vector.
+- **Target Representation:** `digital_scent.data.uci_loader` maps each of the 20 normalized perfume keys (including upstream spelling variants such as `burberrry`) to a 25-element normalized `[0.0, 1.0]` recipe vector aligned directly with the 25 notes in `FRAGRANCE_NOTES_25` (with active representation across all 25 cartridge columns). Note that upstream UCI Perfume Data provides only odor-meter curves and perfume labels without chemical formulas, so these targets serve as domain-assigned proxy recipes.
 
 ### Track B — 9-Sensor Array Formulation Dataset (`data/raw/perfume_dataset_1000_with_sensors.csv`)
 - **Shape:** 1,000 synthetic formulations × 36 columns.
@@ -57,14 +57,14 @@ Generated reproducibly via `PerfumeSynthesisGenerator` (`seed=42`):
    - `Linear(256, 128) → ReLU`
    - `Linear(128, 25) → Sigmoid`
 4. **Observed Evaluation (`seed=42`, `epochs=500`, `batch_size=8`):**
-   - **In-sample calibration fit:** `MSE = 0.000568`, `RMSE = 0.023833`, `MAE = 0.006559`, `R² (overall) = 0.989742`.
-   - **Leave-One-Out Cross-Validation (LOOCV, `epochs=300`):** `MSE = 0.090089`, `RMSE = 0.300149`, `MAE = 0.139919`, `R² (overall) = -0.626897`.
+   - **In-sample calibration fit:** `MSE = 0.000968`, `RMSE = 0.031118`, `MAE = 0.009346`, `R² (pooled) = 0.986536`, `R² (var-weighted) = 0.984534`.
+   - **Leave-One-Out Cross-Validation (LOOCV, `epochs=300`):** `MSE = 0.108625`, `RMSE = 0.329583`, `MAE = 0.189971`, `R² (pooled) = -0.510357`, `R² (var-weighted) = -0.734944`.
 5. **Generalization Reality:**
-   Because the 20 UCI perfumes map to nearly disjoint subsets of the 25 cartridge slots, **Leave-One-Out Cross-Validation (LOOCV)** cannot extrapolate unseen cartridge columns that appear in only a single training sample. The model functions as a compressed-latent formulation mapper over calibrated olfactory signatures (`eval()` mode enforced during inference so Dropout is disabled), and real-world out-of-sample generalization requires collecting larger multi-sample mixtures per cartridge as modeled in Track B.
+   With only 20 distinct commercial/artisanal samples distributed across a 25-dimensional formulation space, holding out a perfume during LOOCV removes scarce note combinations that are not densely replicated across the remaining 19 curves. The model functions as a compressed-latent formulation mapper over calibrated olfactory signatures (`eval()` mode enforced during inference so Dropout is disabled), while scaling out-of-sample generalization requires larger multi-sample mixture datasets as modeled in Track B.
 
 ### 3.2 `SensorArrayFormulationPredictor` (`src/digital_scent/models/sensor_array_nn.py`)
 - Supports **PyTorch** (default, `9 → 256 → 512 → 256 → 128 → 25` with `BatchNorm1d`, `ReLU`, `Dropout`, `ReduceLROnPlateau`, early stopping), **TensorFlow/Keras**, and **scikit-learn `MLPRegressor`**.
-- **Inverse-Problem Limitation:** Recovering 25 independent ingredient volumes from 9 scalar sensor channels is mathematically underdetermined and affected by ambient sensor noise. Observed test performance on the 80/20 split (`PyTorch`, 120 max epochs, early stopped at 30) is **Test MAE = 2.7839 mL**, **Test RMSE = 3.7402 mL**, **Test R² = 0.0770** — consistent with the linear Ridge baseline (`MAE = 2.7783 mL`, `R² = 0.0837`). Predictions are clamped to `>= 0.0 mL` and optionally normalized to a target total batch volume.
+- **Inverse-Problem Limitation:** Recovering 25 independent ingredient volumes from 9 scalar sensor channels is mathematically underdetermined and affected by ambient sensor noise. Observed test performance on the 80/20 split (`PyTorch`, 120 max epochs, early stopped at 30) is **Test MAE = 2.7839 mL**, **Test RMSE = 3.7402 mL**, **Test R² (pooled) = 0.0770**, **Test R² (var-weighted) = 0.0728** — consistent with the linear Ridge baseline (`MAE = 2.7783 mL`, `R² = 0.0837`). Predictions are clamped to `>= 0.0 mL` and optionally normalized to a target total batch volume.
 
 ---
 

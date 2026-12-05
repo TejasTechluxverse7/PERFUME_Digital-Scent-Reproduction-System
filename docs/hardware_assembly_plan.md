@@ -68,4 +68,5 @@ The Python host controller (`digital_scent.hardware.protocol`) communicates with
 ### Safety Guarantees
 - **Micro-dosing filter:** Volumes `< 0.05 mL` are clamped to `0.0 mL` to avoid mechanical backlash noise.
 - **Syringe capacity guard:** Any volume `< 0.0 mL`, `> 5.0 mL`, `NaN`, or `Inf` is rejected on **both** Python host and Arduino firmware (`ERR:OUT_OF_RANGE`).
+- **Bounded limit-switch homing:** `USE_LIMIT_SWITCHES` (default `false` for switchless bench rigs; set `true` when mechanical endstops on `D9`/`D10` are wired) runs bounded step-seeking (`MAX_HOME_SEEK_STEPS = 5000`) to prevent runaway travel if a switch fails to trigger.
 - **ASCII bench commands:** `PING` → `PONG`, `HOME` → `OK:HOMED`, `STATUS` → `OK:READY`.

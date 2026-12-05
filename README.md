@@ -75,7 +75,7 @@ For full architectural details, data schemas, and modeling trade-offs, see [`doc
 │       └── fragrance_gantry.ino          # Complete 3-axis AccelStepper gantry firmware
 ├── notebooks/
 │   ├── 01_dataset_generation.ipynb       # Synthetic dataset generation notebook
-│   ├── 02_sensor_array_keras_predictor.ipynb # 9-sensor array regression notebook
+│   ├── 02_sensor_array_predictor.ipynb   # 9-sensor array regression notebook
 │   └── 03_uci_pca_mlp_reproducer.ipynb   # UCI PCA+MLP training & dry-run notebook
 ├── scripts/
 │   └── fetch_uci_dataset.py              # UCI dataset downloader with SHA-256 verification
@@ -133,8 +133,8 @@ digital-scent train-uci --loocv --epochs 500
 # 2. Predict a 25-cartridge formulation and run a dry-run gantry motion plan
 digital-scent predict-uci --perfume ajayeb --max-dose-ml 2.0 --dispense
 
-# 3. Generate all evaluation plots into docs/images/
-digital-scent evaluate --epochs 500
+# 3. Generate all evaluation plots (including LOOCV and multi-track charts) into docs/images/
+digital-scent evaluate --loocv --all-tracks --epochs 500
 
 # 4. Train the 9-sensor array predictor (PyTorch backend by default)
 digital-scent train-sensor --backend pytorch --epochs 120
@@ -180,25 +180,35 @@ All metrics below were directly observed from running the current codebase (`see
 
 | Pipeline / Experiment | Split / Method | Observed Metrics | Notes |
 | :--- | :--- | :--- | :--- |
-| **UCI PCA+MLP (`whiten=True`, 500 epochs)** | In-sample fit (20 perfumes) | **MSE = 0.000568**, **RMSE = 0.0238**, **MAE = 0.0066**, **R² = 0.9897** | 9 whitened PCA components preserve **99.97%** (`0.999678`) variance. |
-| **UCI PCA+MLP (`whiten=True`, 300 epochs)** | Leave-One-Out CV (20 folds) | **MSE = 0.090089**, **RMSE = 0.3001**, **MAE = 0.1399**, **R² = -0.6269** | Expected on 20 samples with nearly disjoint cartridge assignments; held-out unique slots lack training support. |
-| **9-Sensor Array MLP (`backend="pytorch"`)** | 80/20 split (1,000 samples, early stop @ 30 epochs) | **Test RMSE = 3.7402 mL**, **Test MAE = 2.7839 mL**, **Test R² = 0.0770** | Consistent with Ridge baseline (`MAE = 2.7783 mL`, `R² = 0.0837`); recovering 25 notes from 9 noisy scalar sensors is mathematically underdetermined. |
+| **UCI PCA+MLP (`whiten=True`, 500 epochs)** | In-sample calibration fit (20 perfumes) | **MSE = 0.000968**, **RMSE = 0.0311**, **MAE = 0.0093**, **R² (pooled) = 0.9865**, **R² (weighted) = 0.9845** | 9 whitened PCA components retain **99.97%** (`0.999678`) variance; all 25 notes in `FRAGRANCE_NOTES_25` represented. |
+| **UCI PCA+MLP (`whiten=True`, 300 epochs)** | Leave-One-Out CV (20 folds) | **MSE = 0.108625**, **RMSE = 0.3296**, **MAE = 0.1900**, **R² (pooled) = -0.5104**, **R² (weighted) = -0.7349** | Reflects sample sparsity (20 perfumes across 25 target dimensions); held-out note profiles lack dense replicate coverage. |
+| **9-Sensor Array MLP (`backend="pytorch"`)** | 80/20 split (1,000 samples, early stop @ 30 epochs) | **Test RMSE = 3.7402 mL**, **Test MAE = 2.7839 mL**, **Test R² (pooled) = 0.0770**, **Test R² (weighted) = 0.0728** | Consistent with Ridge baseline (`MAE = 2.7783 mL`, `R² = 0.0837`); recovering 25 notes from 9 noisy scalar sensors is mathematically underdetermined. |
+
+> **Dataset Transparency:** The upstream UCI Perfume Dataset (Karlik & Al-Bastaki, 2004) provides OMX-GR odor-meter time series and perfume names without chemical formulas. Target vectors in `CANONICAL_UCI_RECIPES` are domain-assigned proxy recipes mapped to the 25-note taxonomy (`FRAGRANCE_NOTES_25`).
 
 ---
 
 ## Visualizations
 
-| PCA Explained Variance | PCA Feature Compression (Whitened) |
+| PCA Explained Variance (Log Scale Detail) | PCA Feature Compression (Whitened) |
 | :---: | :---: |
 | ![PCA Explained Variance](docs/images/pca_explained_variance.png) | ![Sensor vs PCA Distribution](docs/images/sensor_distribution_pca.png) |
 
-| Training Loss Curve | Evaluation Diagnostics Grid |
+| Calibration vs LOOCV Summary | Training Loss Curve |
 | :---: | :---: |
-| ![Training Loss Curve](docs/images/training_loss_curve.png) | ![Prediction Evaluation Grid](docs/images/prediction_evaluation_grid.png) |
+| ![Overall Metrics Comparison](docs/images/overall_metrics.png) | ![Training Loss Curve](docs/images/training_loss_curve.png) |
 
-| Ground Truth vs Prediction (20 Perfumes) | Absolute Error Heatmap (20 × 25) |
+| Evaluation Diagnostics Grid | Ground Truth vs Prediction (20 Perfumes) |
 | :---: | :---: |
-| ![Ground Truth vs Prediction](docs/images/ground_truth_vs_prediction_20.png) | ![Absolute Error Heatmap](docs/images/absolute_error_heatmap.png) |
+| ![Prediction Evaluation Grid](docs/images/prediction_evaluation_grid.png) | ![Ground Truth vs Prediction](docs/images/ground_truth_vs_prediction_20.png) |
+
+| Absolute Error Heatmap (20 × 25) | 9-Sensor Array Predictor Evaluation |
+| :---: | :---: |
+| ![Absolute Error Heatmap](docs/images/absolute_error_heatmap.png) | ![Sensor Array Evaluation](docs/images/sensor_array_evaluation.png) |
+
+### Synthetic Evaporation & Environmental Baselines
+
+![Synthetic Time Series and Environmental Baselines](docs/images/synthesis_time_series.png)
 
 ---
 
